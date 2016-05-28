@@ -1,6 +1,6 @@
 At the bottom of this page is a complete run of `ninja run-test-ac_msg_pool` on my Linux developer machine with a 12 logical threads running at 3.3GHz. The information output is for two invocations of `test_msg_pool_multiple_threads` the first one is with a thread count of 1 and the second with a thread count of 10.
 
-Below we're looking at the the single thread invocation. Here we see most of the travel times vary between 9.4us (0.000009434s) and as low as 0.6us (0.000000569s) this is probably due to startup loads and getting the CPU up to speed.
+Below we're looking at the the single thread invocation `test_msg_pool_multiple_threads:+ thread_count=1 rl=0` took a total time of 68us `test_msg_pool_multiple_threads: done in 0.000068180s` for the 20 messages. Here we see most of the travel times vary between 9.4us (0.000009434s) and as low as 0.6us (0.000000569s) this is probably due to startup loads and getting the CPU up to speed.
 ```
 test_msg_pool_multiple_threads:+ thread_count=1 rl=0
 test_msg_pool_multiple_threads: done in 0.000068180s
