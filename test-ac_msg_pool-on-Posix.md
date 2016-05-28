@@ -1,5 +1,3 @@
-Depends on the configuration and platform.
-
 At the bottom of this page is a complete run of `ninja run-test-ac_msg_pool` on my Linux developer machine with a 12 logical threads running at 3.3GHz. The information output is for two invocations of `test_msg_pool_multiple_threads` the first one is with a thread count of 1 and the second with a thread count of 10.
 
 Below we're looking at the the single thread invocation. Here we see most of the travel times vary between 9.4us (0.000009434s) and as low as 0.6us (0.000000569s) this is probably due to startup loads and getting the CPU up to speed.
@@ -30,7 +28,7 @@ params[0]=0000000001ef51b0
 test_msg_pool_multiple_threads:- error=0 rl=0
 ```
 
-Next we'll look at the first 2 threads output for the 10 thread run:
+Next we'll look at the first 2 threads output for the 10 thread run. Here you see 3 travel times of `177y...` i.e. 177 years :) Obviously this is wrong, its probably due to the thread migrating to another CPU and the TSC's aren't synchronized.
 ```
 test_msg_pool_multiple_threads:+ thread_count=10 rl=0
 test_msg_pool_multiple_threads: done in 0.000796289s
@@ -55,6 +53,10 @@ params[0]=0000000001ef73e0
 17: sent=2638977768041766 wc=0 rl=0 travel=0.000013978s ret=0.000000342s
 18: sent=2638977768129838 wc=0 rl=0 travel=0.000013416s ret=0.000000300s
 19: sent=2638977768203702 wc=0 rl=0 travel=0.000024398s ret=0.000000382s
+```
+
+Here is the output for the second thread and here we see fairly consistent numbers with travel times from 8us to 18us. The reason they are higher is probably because with 10 threads the system is busier. 
+```
 params[1]=0000000001ef77d0
 0: sent=2638977766262022 wc=0 rl=0 travel=0.000008124s ret=0.000000294s
 1: sent=2638977766349884 wc=0 rl=0 travel=0.000012610s ret=0.000000172s
