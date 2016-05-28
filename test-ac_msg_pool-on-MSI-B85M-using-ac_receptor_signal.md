@@ -1,0 +1,388 @@
+The MSI B85M is my test x86 board with 4 logical cores running at 3.7GHz. At the bottom of the page is the full output. Compared to the [Posix run](https://github.com/winksaville/sadie/wiki/test-ac_msg_pool-on-Posix) the output is must more consistent and faster but it has its own anomalies.
+
+Below we're looking at the the single thread invocation test_msg_pool_multiple_threads:+ thread_count=1 rl=0 took a total time of 9us `test_msg_pool_multiple_threads: done in 0.000009244s` for the 20 messages. Here we see the travel times vary between 373ns (0.000000373s) and as low as 234ns (0.000000234s). This is pretty good and fairly consistent, although the averge 9us/20 is 450ns per message this is likely due to the time to shut down the threads, although I'm not absolutely sure.
+```
+test_msg_pool_multiple_threads:+ thread_count=1 rl=2
+test_msg_pool_multiple_threads: done in 0.000009244s
+params[0]=000000000022c3c0
+0: sent=42624996806 wc=0 rl=3 travel=0.000000373s ret=0.000000027s
+1: sent=42624997106 wc=0 rl=3 travel=0.000000338s ret=0.000000018s
+2: sent=42624999370 wc=1 rl=3 travel=0.000000259s ret=0.000000018s
+3: sent=42625001162 wc=2 rl=3 travel=0.000000234s ret=0.000000019s
+4: sent=42625002862 wc=3 rl=3 travel=0.000000235s ret=0.000000019s
+5: sent=42625004566 wc=4 rl=3 travel=0.000000235s ret=0.000000019s
+6: sent=42625006270 wc=5 rl=3 travel=0.000000235s ret=0.000000019s
+7: sent=42625007974 wc=6 rl=3 travel=0.000000235s ret=0.000000019s
+8: sent=42625009678 wc=7 rl=3 travel=0.000000235s ret=0.000000019s
+9: sent=42625011386 wc=8 rl=3 travel=0.000000234s ret=0.000000019s
+10: sent=42625013090 wc=9 rl=3 travel=0.000000236s ret=0.000000019s
+11: sent=42625014798 wc=10 rl=3 travel=0.000000232s ret=0.000000019s
+12: sent=42625016498 wc=11 rl=3 travel=0.000000235s ret=0.000000018s
+13: sent=42625018198 wc=12 rl=3 travel=0.000000234s ret=0.000000018s
+14: sent=42625019894 wc=13 rl=3 travel=0.000000235s ret=0.000000018s
+15: sent=42625021610 wc=14 rl=3 travel=0.000000234s ret=0.000000018s
+16: sent=42625023306 wc=15 rl=3 travel=0.000000235s ret=0.000000018s
+17: sent=42625025006 wc=16 rl=3 travel=0.000000235s ret=0.000000018s
+18: sent=42625026706 wc=17 rl=3 travel=0.000000235s ret=0.000000018s
+19: sent=42625028410 wc=18 rl=2 travel=0.000000360s ret=0.000000019s
+test_msg_pool_multiple_threads:- error=0 rl=2
+```
+The odd thing about the 10 thread run `test_msg_pool_multiple_threads:+ thread_count=10 rl=2` is the first thread took between 3.867us and 2.886us where as the last thread it was 0.643us and 0.245us. The reason is because the first one displayed was executed "last". We know this because the ready_length is 3 seee `rl=3` in ` 0: sent=43126231966 wc=0 rl=3 travel=0.000003867s ret=0.000000023s`. The ready_length is the number of threads on the ready queue while that thread is running, its 3 because one thread is "main", one is "idle" and the other is the thread that's executing.
+
+When you look at the 10th thread `0: sent=43126233478 wc=0 rl=12 travel=0.000000653s ret=0.000000031s` we see the ready_length = 12 (`rl=12`) meaning it was the "first" thread to run and there are 11 other threads ready to run. Hence the 10th thread had to wait for all of the other threads to complete before it got to process its message that accounting for it the approximately 10x longer travel time.
+```
+test_msg_pool_multiple_threads:+ thread_count=10 rl=2
+test_msg_pool_multiple_threads: done in 0.000065988s
+params[0]=000000000022f680
+0: sent=43126231966 wc=0 rl=3 travel=0.000003867s ret=0.000000023s
+1: sent=43126233690 wc=0 rl=3 travel=0.000003430s ret=0.000000019s
+2: sent=43126247266 wc=1 rl=3 travel=0.000003056s ret=0.000000031s
+3: sent=43126259490 wc=2 rl=3 travel=0.000002899s ret=0.000000019s
+4: sent=43126271090 wc=3 rl=3 travel=0.000002963s ret=0.000000031s
+5: sent=43126282982 wc=4 rl=3 travel=0.000002892s ret=0.000000021s
+6: sent=43126294558 wc=5 rl=3 travel=0.000002933s ret=0.000000028s
+7: sent=43126306314 wc=6 rl=3 travel=0.000002893s ret=0.000000019s
+8: sent=43126317902 wc=7 rl=3 travel=0.000002952s ret=0.000000032s
+9: sent=43126329746 wc=8 rl=3 travel=0.000002885s ret=0.000000018s
+10: sent=43126341294 wc=9 rl=3 travel=0.000003306s ret=0.000000030s
+11: sent=43126354454 wc=10 rl=3 travel=0.000002879s ret=0.000000021s
+12: sent=43126365986 wc=11 rl=3 travel=0.000002970s ret=0.000000030s
+13: sent=43126377890 wc=12 rl=3 travel=0.000002887s ret=0.000000018s
+14: sent=43126389454 wc=13 rl=3 travel=0.000002977s ret=0.000000035s
+15: sent=43126401410 wc=14 rl=3 travel=0.000002892s ret=0.000000019s
+16: sent=43126412982 wc=15 rl=3 travel=0.000002925s ret=0.000000028s
+17: sent=43126424726 wc=16 rl=3 travel=0.000002886s ret=0.000000021s
+18: sent=43126436282 wc=17 rl=3 travel=0.000002921s ret=0.000000028s
+19: sent=43126447994 wc=18 rl=2 travel=0.000002976s ret=0.000000018s
+...
+params[9]=000000000023a5c0
+0: sent=43126233478 wc=0 rl=12 travel=0.000000653s ret=0.000000031s
+1: sent=43126235006 wc=0 rl=12 travel=0.000000291s ret=0.000000019s
+2: sent=43126248698 wc=1 rl=12 travel=0.000000243s ret=0.000000023s
+3: sent=43126260870 wc=2 rl=12 travel=0.000000242s ret=0.000000019s
+4: sent=43126272458 wc=3 rl=12 travel=0.000000243s ret=0.000000031s
+5: sent=43126284358 wc=4 rl=12 travel=0.000000244s ret=0.000000019s
+6: sent=43126295934 wc=5 rl=12 travel=0.000000243s ret=0.000000023s
+7: sent=43126307694 wc=6 rl=12 travel=0.000000244s ret=0.000000019s
+8: sent=43126319270 wc=7 rl=12 travel=0.000000243s ret=0.000000031s
+9: sent=43126331110 wc=8 rl=12 travel=0.000000242s ret=0.000000019s
+10: sent=43126342670 wc=9 rl=12 travel=0.000000243s ret=0.000000023s
+11: sent=43126355830 wc=10 rl=12 travel=0.000000242s ret=0.000000017s
+12: sent=43126367346 wc=11 rl=12 travel=0.000000242s ret=0.000000031s
+13: sent=43126379254 wc=12 rl=12 travel=0.000000242s ret=0.000000019s
+14: sent=43126390826 wc=13 rl=12 travel=0.000000243s ret=0.000000025s
+15: sent=43126402790 wc=14 rl=12 travel=0.000000243s ret=0.000000019s
+16: sent=43126414346 wc=15 rl=12 travel=0.000000243s ret=0.000000023s
+17: sent=43126426090 wc=16 rl=12 travel=0.000000242s ret=0.000000019s
+18: sent=43126437642 wc=17 rl=12 travel=0.000000242s ret=0.000000019s
+19: sent=43126449374 wc=18 rl=11 travel=0.000000289s ret=0.000000019s
+```
+
+Full output:
+```
+ac_init: flags=0x200016
+init_early_page_tables:+
+page_table_map_lin_to_phy: linear_addr=0x0 phyical_addr=0x0 length=0xe0000000 caching=1
+page_table_map_lin_to_phy:-page_table_base=0x124000 1g=3, 2m=256 4k=0
+CR3 is now 0x226000
+init_page_tables:- Changed to our page tables, CR3=0x124000
+initialize_intr_descriptor_table:+
+initialize_intr_descriptor_table:-
+apic_early_init:+present=1
+page_table_map_lin_to_phy: linear_addr=0xfee00000 phyical_addr=0xfee00000 length=0x1000 caching=4
+page_table_map_lin_to_phy:-page_table_base=0x124000 1g=0, 2m=0 4k=1
+apic_early_init: tpr=0x0 ppr=0x0 esr=0x0
+irr: 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+isr: 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+tmr: 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+apic_early_init:-ret_val=0
+ac_tsc_init: freq=3700152880 cal_time=1/20sec
+Thermal and Power Management bits eax=0x75 ebx=0x2 ecx=0x1 edx=0x0
+IA32_ENERGY_PERF_BIAS is not supported
+IA32_MISC_ENABLE       1a0 = 0x850089
+IA32_PERF_STATUS       198 = 0x243700002500
+IA32_PERF_CTL          199 = 0x2500
+IA32_MISC_ENABLE       1a0 = 0x850089
+IA32_PERF_STATUS       198 = 0x243700002500
+IA32_PERF_CTL          199 = 0x2500
+init_timer:-slice_default_nanosecs=10000000 slice_default=37001529
+No waiting tcbs
+ac_thread_early_init: pmain=0x22b1b0 pidle=0x22b158 rl=2
+ac_thread_early_init:-ready: 2 22b1b0:1 22b158:0 
+ioapic_early_init+count=1
+page_table_map_lin_to_phy: linear_addr=0xfec00000 phyical_addr=0xfec00000 length=0x1000 caching=4
+page_table_map_lin_to_phy:-page_table_base=0x124000 1g=0, 2m=0 4k=1
+ioapic_print: count=1
+ iopic: 0 addr=00000000fec00000 id=0x8 ver=0x20 arb=0x170020
+ ioapic 0 regs 0, 1, 2 raw:
+   reg 0x=0 0x=0000000008000000
+   reg 0x=1 0x=0000000000170020
+   reg 0x=2 0x=0000000000170020
+ iopic 0 redir regs count=24
+   redir   0 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   1 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   2 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   3 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   4 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   5 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   6 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   7 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   8 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir   9 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  10 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  11 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  12 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  13 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  14 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  15 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  16 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  17 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  18 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  19 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  20 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  21 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  22 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+   redir  23 raw 0x=0000000000010000 iv=0x0 dlm=0 dm=0 ds=0, ip=0 ri=0 t=0 im=1 resv=0x0000000000000000 df=0x0
+ioapic_early_init-
+ac_keyboard_early_init:+
+ac_keyboard_early_init: cnt_flush=0
+ac_keyboard_early_init:-channel1_device_type=83 channel2_device_type=ffffffffffffffff
+ac_time_early_init:-
+ac_init:-flags=0x200212
+test_msg_pool_multiple_threads:+ thread_count=1 rl=2
+test_msg_pool_multiple_threads: done in 0.000009244s
+params[0]=000000000022c3c0
+0: sent=42624996806 wc=0 rl=3 travel=0.000000373s ret=0.000000027s
+1: sent=42624997106 wc=0 rl=3 travel=0.000000338s ret=0.000000018s
+2: sent=42624999370 wc=1 rl=3 travel=0.000000259s ret=0.000000018s
+3: sent=42625001162 wc=2 rl=3 travel=0.000000234s ret=0.000000019s
+4: sent=42625002862 wc=3 rl=3 travel=0.000000235s ret=0.000000019s
+5: sent=42625004566 wc=4 rl=3 travel=0.000000235s ret=0.000000019s
+6: sent=42625006270 wc=5 rl=3 travel=0.000000235s ret=0.000000019s
+7: sent=42625007974 wc=6 rl=3 travel=0.000000235s ret=0.000000019s
+8: sent=42625009678 wc=7 rl=3 travel=0.000000235s ret=0.000000019s
+9: sent=42625011386 wc=8 rl=3 travel=0.000000234s ret=0.000000019s
+10: sent=42625013090 wc=9 rl=3 travel=0.000000236s ret=0.000000019s
+11: sent=42625014798 wc=10 rl=3 travel=0.000000232s ret=0.000000019s
+12: sent=42625016498 wc=11 rl=3 travel=0.000000235s ret=0.000000018s
+13: sent=42625018198 wc=12 rl=3 travel=0.000000234s ret=0.000000018s
+14: sent=42625019894 wc=13 rl=3 travel=0.000000235s ret=0.000000018s
+15: sent=42625021610 wc=14 rl=3 travel=0.000000234s ret=0.000000018s
+16: sent=42625023306 wc=15 rl=3 travel=0.000000235s ret=0.000000018s
+17: sent=42625025006 wc=16 rl=3 travel=0.000000235s ret=0.000000018s
+18: sent=42625026706 wc=17 rl=3 travel=0.000000235s ret=0.000000018s
+19: sent=42625028410 wc=18 rl=2 travel=0.000000360s ret=0.000000019s
+test_msg_pool_multiple_threads:- error=0 rl=2
+test_msg_pool_multiple_threads:+ thread_count=10 rl=2
+test_msg_pool_multiple_threads: done in 0.000065988s
+params[0]=000000000022f680
+0: sent=43126231966 wc=0 rl=3 travel=0.000003867s ret=0.000000023s
+1: sent=43126233690 wc=0 rl=3 travel=0.000003430s ret=0.000000019s
+2: sent=43126247266 wc=1 rl=3 travel=0.000003056s ret=0.000000031s
+3: sent=43126259490 wc=2 rl=3 travel=0.000002899s ret=0.000000019s
+4: sent=43126271090 wc=3 rl=3 travel=0.000002963s ret=0.000000031s
+5: sent=43126282982 wc=4 rl=3 travel=0.000002892s ret=0.000000021s
+6: sent=43126294558 wc=5 rl=3 travel=0.000002933s ret=0.000000028s
+7: sent=43126306314 wc=6 rl=3 travel=0.000002893s ret=0.000000019s
+8: sent=43126317902 wc=7 rl=3 travel=0.000002952s ret=0.000000032s
+9: sent=43126329746 wc=8 rl=3 travel=0.000002885s ret=0.000000018s
+10: sent=43126341294 wc=9 rl=3 travel=0.000003306s ret=0.000000030s
+11: sent=43126354454 wc=10 rl=3 travel=0.000002879s ret=0.000000021s
+12: sent=43126365986 wc=11 rl=3 travel=0.000002970s ret=0.000000030s
+13: sent=43126377890 wc=12 rl=3 travel=0.000002887s ret=0.000000018s
+14: sent=43126389454 wc=13 rl=3 travel=0.000002977s ret=0.000000035s
+15: sent=43126401410 wc=14 rl=3 travel=0.000002892s ret=0.000000019s
+16: sent=43126412982 wc=15 rl=3 travel=0.000002925s ret=0.000000028s
+17: sent=43126424726 wc=16 rl=3 travel=0.000002886s ret=0.000000021s
+18: sent=43126436282 wc=17 rl=3 travel=0.000002921s ret=0.000000028s
+19: sent=43126447994 wc=18 rl=2 travel=0.000002976s ret=0.000000018s
+params[1]=00000000002309c0
+0: sent=43126232170 wc=0 rl=4 travel=0.000003477s ret=0.000000028s
+1: sent=43126233882 wc=0 rl=4 travel=0.000003049s ret=0.000000019s
+2: sent=43126247450 wc=1 rl=4 travel=0.000002739s ret=0.000000031s
+3: sent=43126259646 wc=2 rl=4 travel=0.000002604s ret=0.000000019s
+4: sent=43126271238 wc=3 rl=4 travel=0.000002662s ret=0.000000028s
+5: sent=43126283134 wc=4 rl=4 travel=0.000002599s ret=0.000000019s
+6: sent=43126294710 wc=5 rl=4 travel=0.000002635s ret=0.000000023s
+7: sent=43126306470 wc=6 rl=4 travel=0.000002599s ret=0.000000019s
+8: sent=43126318050 wc=7 rl=4 travel=0.000002656s ret=0.000000023s
+9: sent=43126329902 wc=8 rl=4 travel=0.000002590s ret=0.000000019s
+10: sent=43126341442 wc=9 rl=4 travel=0.000003010s ret=0.000000023s
+11: sent=43126354610 wc=10 rl=4 travel=0.000002585s ret=0.000000017s
+12: sent=43126366134 wc=11 rl=4 travel=0.000002673s ret=0.000000023s
+13: sent=43126378046 wc=12 rl=4 travel=0.000002592s ret=0.000000019s
+14: sent=43126389606 wc=13 rl=4 travel=0.000002676s ret=0.000000024s
+15: sent=43126401566 wc=14 rl=4 travel=0.000002597s ret=0.000000018s
+16: sent=43126413134 wc=15 rl=4 travel=0.000002628s ret=0.000000023s
+17: sent=43126424882 wc=16 rl=4 travel=0.000002592s ret=0.000000018s
+18: sent=43126436430 wc=17 rl=4 travel=0.000002625s ret=0.000000023s
+19: sent=43126448150 wc=18 rl=3 travel=0.000002643s ret=0.000000018s
+params[2]=0000000000231d40
+0: sent=43126232378 wc=0 rl=5 travel=0.000003091s ret=0.000000028s
+1: sent=43126234058 wc=0 rl=5 travel=0.000002671s ret=0.000000019s
+2: sent=43126247618 wc=1 rl=5 travel=0.000002430s ret=0.000000028s
+3: sent=43126259810 wc=2 rl=5 travel=0.000002307s ret=0.000000019s
+4: sent=43126271394 wc=3 rl=5 travel=0.000002357s ret=0.000000028s
+5: sent=43126283290 wc=4 rl=5 travel=0.000002304s ret=0.000000019s
+6: sent=43126294862 wc=5 rl=5 travel=0.000002336s ret=0.000000023s
+7: sent=43126306626 wc=6 rl=5 travel=0.000002304s ret=0.000000019s
+8: sent=43126318206 wc=7 rl=5 travel=0.000002351s ret=0.000000028s
+9: sent=43126330050 wc=8 rl=5 travel=0.000002297s ret=0.000000019s
+10: sent=43126341598 wc=9 rl=5 travel=0.000002709s ret=0.000000023s
+11: sent=43126354762 wc=10 rl=5 travel=0.000002291s ret=0.000000018s
+12: sent=43126366290 wc=11 rl=5 travel=0.000002373s ret=0.000000023s
+13: sent=43126378194 wc=12 rl=5 travel=0.000002299s ret=0.000000019s
+14: sent=43126389758 wc=13 rl=5 travel=0.000002371s ret=0.000000025s
+15: sent=43126401722 wc=14 rl=5 travel=0.000002300s ret=0.000000019s
+16: sent=43126413286 wc=15 rl=5 travel=0.000002329s ret=0.000000023s
+17: sent=43126425030 wc=16 rl=5 travel=0.000002298s ret=0.000000019s
+18: sent=43126436582 wc=17 rl=5 travel=0.000002326s ret=0.000000023s
+19: sent=43126448306 wc=18 rl=4 travel=0.000002347s ret=0.000000019s
+params[3]=00000000002330c0
+0: sent=43126232570 wc=0 rl=6 travel=0.000002750s ret=0.000000031s
+1: sent=43126234202 wc=0 rl=6 travel=0.000002347s ret=0.000000018s
+2: sent=43126247786 wc=1 rl=6 travel=0.000002121s ret=0.000000029s
+3: sent=43126259962 wc=2 rl=6 travel=0.000002013s ret=0.000000019s
+4: sent=43126271542 wc=3 rl=6 travel=0.000002052s ret=0.000000031s
+5: sent=43126283442 wc=4 rl=6 travel=0.000002009s ret=0.000000019s
+6: sent=43126295014 wc=5 rl=6 travel=0.000002032s ret=0.000000029s
+7: sent=43126306774 wc=6 rl=6 travel=0.000002010s ret=0.000000019s
+8: sent=43126318358 wc=7 rl=6 travel=0.000002049s ret=0.000000029s
+9: sent=43126330202 wc=8 rl=6 travel=0.000002003s ret=0.000000019s
+10: sent=43126341750 wc=9 rl=6 travel=0.000002403s ret=0.000000031s
+11: sent=43126354914 wc=10 rl=6 travel=0.000001999s ret=0.000000018s
+12: sent=43126366438 wc=11 rl=6 travel=0.000002068s ret=0.000000031s
+13: sent=43126378346 wc=12 rl=6 travel=0.000002004s ret=0.000000019s
+14: sent=43126389910 wc=13 rl=6 travel=0.000002063s ret=0.000000029s
+15: sent=43126401874 wc=14 rl=6 travel=0.000002008s ret=0.000000019s
+16: sent=43126413438 wc=15 rl=6 travel=0.000002031s ret=0.000000023s
+17: sent=43126425182 wc=16 rl=6 travel=0.000002004s ret=0.000000019s
+18: sent=43126436734 wc=17 rl=6 travel=0.000002029s ret=0.000000023s
+19: sent=43126448458 wc=18 rl=5 travel=0.000002054s ret=0.000000019s
+params[4]=0000000000234440
+0: sent=43126232726 wc=0 rl=7 travel=0.000002418s ret=0.000000031s
+1: sent=43126234338 wc=0 rl=7 travel=0.000002020s ret=0.000000018s
+2: sent=43126247946 wc=1 rl=7 travel=0.000001792s ret=0.000000027s
+3: sent=43126260114 wc=2 rl=7 travel=0.000001720s ret=0.000000019s
+4: sent=43126271694 wc=3 rl=7 travel=0.000001749s ret=0.000000028s
+5: sent=43126283598 wc=4 rl=7 travel=0.000001715s ret=0.000000018s
+6: sent=43126295166 wc=5 rl=7 travel=0.000001735s ret=0.000000023s
+7: sent=43126306930 wc=6 rl=7 travel=0.000001716s ret=0.000000018s
+8: sent=43126318510 wc=7 rl=7 travel=0.000001743s ret=0.000000031s
+9: sent=43126330354 wc=8 rl=7 travel=0.000001708s ret=0.000000019s
+10: sent=43126341902 wc=9 rl=7 travel=0.000002107s ret=0.000000023s
+11: sent=43126355070 wc=10 rl=7 travel=0.000001705s ret=0.000000018s
+12: sent=43126366590 wc=11 rl=7 travel=0.000001771s ret=0.000000023s
+13: sent=43126378498 wc=12 rl=7 travel=0.000001710s ret=0.000000019s
+14: sent=43126390058 wc=13 rl=7 travel=0.000001761s ret=0.000000024s
+15: sent=43126402026 wc=14 rl=7 travel=0.000001713s ret=0.000000019s
+16: sent=43126413590 wc=15 rl=7 travel=0.000001734s ret=0.000000023s
+17: sent=43126425334 wc=16 rl=7 travel=0.000001710s ret=0.000000019s
+18: sent=43126436886 wc=17 rl=7 travel=0.000001731s ret=0.000000023s
+19: sent=43126448610 wc=18 rl=6 travel=0.000001760s ret=0.000000019s
+params[5]=00000000002357c0
+0: sent=43126232874 wc=0 rl=8 travel=0.000002056s ret=0.000000031s
+1: sent=43126234470 wc=0 rl=8 travel=0.000001663s ret=0.000000019s
+2: sent=43126248102 wc=1 rl=8 travel=0.000001494s ret=0.000000023s
+3: sent=43126260266 wc=2 rl=8 travel=0.000001423s ret=0.000000023s
+4: sent=43126271846 wc=3 rl=8 travel=0.000001452s ret=0.000000023s
+5: sent=43126283746 wc=4 rl=8 travel=0.000001423s ret=0.000000018s
+6: sent=43126295322 wc=5 rl=8 travel=0.000001436s ret=0.000000023s
+7: sent=43126307082 wc=6 rl=8 travel=0.000001423s ret=0.000000018s
+8: sent=43126318666 wc=7 rl=8 travel=0.000001444s ret=0.000000023s
+9: sent=43126330506 wc=8 rl=8 travel=0.000001415s ret=0.000000018s
+10: sent=43126342058 wc=9 rl=8 travel=0.000001809s ret=0.000000023s
+11: sent=43126355222 wc=10 rl=8 travel=0.000001413s ret=0.000000018s
+12: sent=43126366742 wc=11 rl=8 travel=0.000001473s ret=0.000000023s
+13: sent=43126378650 wc=12 rl=8 travel=0.000001417s ret=0.000000019s
+14: sent=43126390214 wc=13 rl=8 travel=0.000001457s ret=0.000000025s
+15: sent=43126402178 wc=14 rl=8 travel=0.000001421s ret=0.000000019s
+16: sent=43126413742 wc=15 rl=8 travel=0.000001437s ret=0.000000023s
+17: sent=43126425486 wc=16 rl=8 travel=0.000001417s ret=0.000000019s
+18: sent=43126437034 wc=17 rl=8 travel=0.000001435s ret=0.000000023s
+19: sent=43126448762 wc=18 rl=7 travel=0.000001467s ret=0.000000019s
+params[6]=0000000000236b40
+0: sent=43126233026 wc=0 rl=9 travel=0.000001695s ret=0.000000031s
+1: sent=43126234602 wc=0 rl=9 travel=0.000001307s ret=0.000000018s
+2: sent=43126248250 wc=1 rl=9 travel=0.000001191s ret=0.000000023s
+3: sent=43126260414 wc=2 rl=9 travel=0.000001130s ret=0.000000019s
+4: sent=43126271998 wc=3 rl=9 travel=0.000001152s ret=0.000000023s
+5: sent=43126283902 wc=4 rl=9 travel=0.000001128s ret=0.000000018s
+6: sent=43126295474 wc=5 rl=9 travel=0.000001137s ret=0.000000023s
+7: sent=43126307238 wc=6 rl=9 travel=0.000001128s ret=0.000000018s
+8: sent=43126318818 wc=7 rl=9 travel=0.000001147s ret=0.000000023s
+9: sent=43126330654 wc=8 rl=9 travel=0.000001122s ret=0.000000019s
+10: sent=43126342210 wc=9 rl=9 travel=0.000001510s ret=0.000000023s
+11: sent=43126355374 wc=10 rl=9 travel=0.000001119s ret=0.000000018s
+12: sent=43126366894 wc=11 rl=9 travel=0.000001175s ret=0.000000023s
+13: sent=43126378798 wc=12 rl=9 travel=0.000001124s ret=0.000000019s
+14: sent=43126390366 wc=13 rl=9 travel=0.000001160s ret=0.000000018s
+15: sent=43126402334 wc=14 rl=9 travel=0.000001124s ret=0.000000019s
+16: sent=43126413890 wc=15 rl=9 travel=0.000001143s ret=0.000000019s
+17: sent=43126425634 wc=16 rl=9 travel=0.000001124s ret=0.000000019s
+18: sent=43126437186 wc=17 rl=9 travel=0.000001139s ret=0.000000019s
+19: sent=43126448918 wc=18 rl=8 travel=0.000001171s ret=0.000000019s
+params[7]=0000000000237ec0
+0: sent=43126233178 wc=0 rl=10 travel=0.000001359s ret=0.000000028s
+1: sent=43126234738 wc=0 rl=10 travel=0.000000981s ret=0.000000019s
+2: sent=43126248398 wc=1 rl=10 travel=0.000000856s ret=0.000000028s
+3: sent=43126260566 wc=2 rl=10 travel=0.000000836s ret=0.000000019s
+4: sent=43126272150 wc=3 rl=10 travel=0.000000855s ret=0.000000023s
+5: sent=43126284054 wc=4 rl=10 travel=0.000000834s ret=0.000000019s
+6: sent=43126295626 wc=5 rl=10 travel=0.000000839s ret=0.000000023s
+7: sent=43126307386 wc=6 rl=10 travel=0.000000835s ret=0.000000019s
+8: sent=43126318966 wc=7 rl=10 travel=0.000000853s ret=0.000000019s
+9: sent=43126330806 wc=8 rl=10 travel=0.000000828s ret=0.000000019s
+10: sent=43126342362 wc=9 rl=10 travel=0.000000840s ret=0.000000031s
+11: sent=43126355526 wc=10 rl=10 travel=0.000000826s ret=0.000000018s
+12: sent=43126367042 wc=11 rl=10 travel=0.000000870s ret=0.000000031s
+13: sent=43126378950 wc=12 rl=10 travel=0.000000830s ret=0.000000019s
+14: sent=43126390522 wc=13 rl=10 travel=0.000000850s ret=0.000000031s
+15: sent=43126402486 wc=14 rl=10 travel=0.000000830s ret=0.000000019s
+16: sent=43126414042 wc=15 rl=10 travel=0.000000839s ret=0.000000029s
+17: sent=43126425786 wc=16 rl=10 travel=0.000000830s ret=0.000000019s
+18: sent=43126437338 wc=17 rl=10 travel=0.000000834s ret=0.000000031s
+19: sent=43126449070 wc=18 rl=9 travel=0.000000877s ret=0.000000019s
+params[8]=0000000000239240
+0: sent=43126233330 wc=0 rl=11 travel=0.000001008s ret=0.000000031s
+1: sent=43126234870 wc=0 rl=11 travel=0.000000638s ret=0.000000019s
+2: sent=43126248546 wc=1 rl=11 travel=0.000000548s ret=0.000000028s
+3: sent=43126260718 wc=2 rl=11 travel=0.000000542s ret=0.000000019s
+4: sent=43126272302 wc=3 rl=11 travel=0.000000549s ret=0.000000031s
+5: sent=43126284210 wc=4 rl=11 travel=0.000000537s ret=0.000000019s
+6: sent=43126295778 wc=5 rl=11 travel=0.000000542s ret=0.000000023s
+7: sent=43126307542 wc=6 rl=11 travel=0.000000538s ret=0.000000019s
+8: sent=43126319118 wc=7 rl=11 travel=0.000000549s ret=0.000000028s
+9: sent=43126330958 wc=8 rl=11 travel=0.000000535s ret=0.000000019s
+10: sent=43126342514 wc=9 rl=11 travel=0.000000543s ret=0.000000023s
+11: sent=43126355678 wc=10 rl=11 travel=0.000000534s ret=0.000000018s
+12: sent=43126367194 wc=11 rl=11 travel=0.000000573s ret=0.000000023s
+13: sent=43126379102 wc=12 rl=11 travel=0.000000536s ret=0.000000019s
+14: sent=43126390670 wc=13 rl=11 travel=0.000000546s ret=0.000000025s
+15: sent=43126402638 wc=14 rl=11 travel=0.000000537s ret=0.000000019s
+16: sent=43126414194 wc=15 rl=11 travel=0.000000541s ret=0.000000023s
+17: sent=43126425938 wc=16 rl=11 travel=0.000000536s ret=0.000000019s
+18: sent=43126437490 wc=17 rl=11 travel=0.000000536s ret=0.000000023s
+19: sent=43126449222 wc=18 rl=10 travel=0.000000583s ret=0.000000019s
+params[9]=000000000023a5c0
+0: sent=43126233478 wc=0 rl=12 travel=0.000000653s ret=0.000000031s
+1: sent=43126235006 wc=0 rl=12 travel=0.000000291s ret=0.000000019s
+2: sent=43126248698 wc=1 rl=12 travel=0.000000243s ret=0.000000023s
+3: sent=43126260870 wc=2 rl=12 travel=0.000000242s ret=0.000000019s
+4: sent=43126272458 wc=3 rl=12 travel=0.000000243s ret=0.000000031s
+5: sent=43126284358 wc=4 rl=12 travel=0.000000244s ret=0.000000019s
+6: sent=43126295934 wc=5 rl=12 travel=0.000000243s ret=0.000000023s
+7: sent=43126307694 wc=6 rl=12 travel=0.000000244s ret=0.000000019s
+8: sent=43126319270 wc=7 rl=12 travel=0.000000243s ret=0.000000031s
+9: sent=43126331110 wc=8 rl=12 travel=0.000000242s ret=0.000000019s
+10: sent=43126342670 wc=9 rl=12 travel=0.000000243s ret=0.000000023s
+11: sent=43126355830 wc=10 rl=12 travel=0.000000242s ret=0.000000017s
+12: sent=43126367346 wc=11 rl=12 travel=0.000000242s ret=0.000000031s
+13: sent=43126379254 wc=12 rl=12 travel=0.000000242s ret=0.000000019s
+14: sent=43126390826 wc=13 rl=12 travel=0.000000243s ret=0.000000025s
+15: sent=43126402790 wc=14 rl=12 travel=0.000000243s ret=0.000000019s
+16: sent=43126414346 wc=15 rl=12 travel=0.000000243s ret=0.000000023s
+17: sent=43126426090 wc=16 rl=12 travel=0.000000242s ret=0.000000019s
+18: sent=43126437642 wc=17 rl=12 travel=0.000000242s ret=0.000000019s
+19: sent=43126449374 wc=18 rl=11 travel=0.000000289s ret=0.000000019s
+```
